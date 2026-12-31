@@ -1,0 +1,278 @@
+<roblox version="4"><Item class="Workspace" referent="RBX1"><Properties><string name="Name">Workspace</string></Properties><Item class="Folder" referent="RBX2"><Properties><string name="Name">Build</string></Properties><Item class="Part" referent="RBX3"><Properties><string name="Name">Baseplate</string><bool name="Anchored">true</bool><CoordinateFrame name="CFrame"><X>0</X><Y>-10</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Vector3 name="size"><X>2048</X><Y>20</Y><Z>2048</Z></Vector3><Color3uint8 name="Color3uint8">4284702562</Color3uint8><bool name="Locked">true</bool><token name="TopSurface">3</token></Properties></Item><Item class="SpawnLocation" referent="RBX4"><Properties><string name="Name">SpawnLocation</string><bool name="Anchored">true</bool><CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>12</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Vector3 name="size"><X>6</X><Y>1</Y><Z>6</Z></Vector3><Color3uint8 name="Color3uint8">4288914085</Color3uint8><bool name="Locked">false</bool><token name="TopSurface">0</token></Properties></Item><Item class="Part" referent="RBX5"><Properties><string name="Name">Part</string><bool name="Anchored">true</bool><CoordinateFrame name="CFrame"><X>0</X><Y>1</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Vector3 name="size"><X>4</X><Y>2</Y><Z>4</Z></Vector3><Color3uint8 name="Color3uint8">4294901760</Color3uint8><bool name="Locked">false</bool><token name="TopSurface">0</token></Properties></Item></Item></Item><Item class="Players" referent="RBX6"><Properties><string name="Name">Players</string><bool name="CharacterAutoLoads">false</bool></Properties></Item><Item class="Lighting" referent="RBX7"><Properties><string name="Name">Lighting</string><string name="TimeOfDay">14:30:00</string><float name="Brightness">2</float></Properties><Item class="Sky" referent="RBX8"><Properties><string name="Name">Sky</string></Properties></Item><Item class="Atmosphere" referent="RBX9"><Properties><string name="Name">Atmosphere</string></Properties></Item></Item><Item class="ReplicatedStorage" referent="RBX10"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX11"><Properties><string name="Name">Icons</string></Properties><Item class="StringValue" referent="RBX12"><Properties><string name="Name">Part</string><string name="Value">🧊</string></Properties></Item><Item class="StringValue" referent="RBX13"><Properties><string name="Name">SpawnLocation</string><string name="Value">⭐</string></Properties></Item><Item class="StringValue" referent="RBX14"><Properties><string name="Name">Model</string><string name="Value">📦</string></Properties></Item><Item class="StringValue" referent="RBX15"><Properties><string name="Name">Folder</string><string name="Value">📁</string></Properties></Item><Item class="StringValue" referent="RBX16"><Properties><string name="Name">WedgePart</string><string name="Value">📐</string></Properties></Item><Item class="StringValue" referent="RBX17"><Properties><string name="Name">MeshPart</string><string name="Value">🔷</string></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX18"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX19"><Properties><string name="Name">StudioServer</string><ProtectedString name="Source">local Players=game:GetService("Players")
+local AssetService=game:GetService("AssetService")
+local build=workspace:WaitForChild("Build")
+local act=Instance.new("RemoteFunction") act.Name="Act" act.Parent=game.ReplicatedStorage
+Players.CharacterAutoLoads=false
+local playing,backup=false,nil
+local function freeze()
+  for _,p in build:GetDescendants() do
+    if p:IsA("BasePart") then
+      if p:GetAttribute("A")==nil then p:SetAttribute("A",p.Anchored) end
+      p.Anchored=true
+    end
+  end
+end
+freeze()
+local function allowed(plr)
+  return game:GetService("RunService"):IsStudio() or (game.CreatorType==Enum.CreatorType.User and plr.UserId==game.CreatorId)
+end
+act.OnServerInvoke=function(plr,cmd,a,b,c)
+  if not allowed(plr) then return end
+  if cmd=="stop" and playing then
+    playing=false
+    if plr.Character then plr.Character:Destroy() plr.Character=nil end
+    build:Destroy() build=backup build.Parent=workspace
+    return true
+  end
+  if playing then return end
+  if cmd=="play" then
+    backup=build:Clone() playing=true
+    for _,p in build:GetDescendants() do
+      if p:IsA("BasePart") then p.Anchored=p:GetAttribute("A") end
+    end
+    plr:LoadCharacter()
+    return true
+  elseif cmd=="insert" then
+    local p=Instance.new(a=="SpawnLocation" and "SpawnLocation" or a=="Wedge" and "WedgePart" or "Part")
+    if a=="Ball" or a=="Cylinder" then p.Shape=Enum.PartType[a] end
+    p.Size=Vector3.new(4,4,4) p.Position=b p.Anchored=true p:SetAttribute("A",true) p.Parent=build
+    return p
+  elseif cmd=="load" then
+    local ok,m=pcall(AssetService.LoadAssetAsync,AssetService,a)
+    if not ok then return nil,tostring(m) end
+    for _,d in m:GetDescendants() do if d:IsA("LuaSourceContainer") then d:Destroy() end end
+    local kids=m:GetChildren()
+    local o=m
+    if #kids==1 and kids[1]:IsA("PVInstance") then o=kids[1] end
+    o.Parent=build o:PivotTo(CFrame.new(b)) freeze()
+    return o
+  end
+  if typeof(a)~="Instance" or not a:IsDescendantOf(build) then return end
+  if cmd=="delete" then a:Destroy()
+  elseif cmd=="dup" then local n=a:Clone() n.Parent=a.Parent n:PivotTo(a:GetPivot()+Vector3.new(4,0,0)) return n
+  elseif cmd=="set" then
+    local ok,err=pcall(function()
+      if b=="Pivot" then a:PivotTo(c)
+      elseif b=="Anchored" then a:SetAttribute("A",c)
+      else a[b]=c end
+    end)
+    return ok,err
+  end
+  return true
+end
+</ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX20"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX21"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX22"><Properties><string name="Name">StudioClient</string><ProtectedString name="Source">local Players=game:GetService("Players")
+local UIS=game:GetService("UserInputService")
+local RS=game:GetService("ReplicatedStorage")
+local act=RS:WaitForChild("Act")
+local icons=RS:WaitForChild("Icons")
+local plr=Players.LocalPlayer
+local pg=plr:WaitForChild("PlayerGui")
+local cam=workspace.CurrentCamera
+local sel,tool,drag,playing=nil,"Move",nil,false
+local yaw,pitch,dist,focus=0.6,0.5,40,Vector3.zero
+
+local gui=Instance.new("ScreenGui")
+gui.Name="StudioDeluxe" gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.Parent=pg
+local function make(class,parent,props)
+  local o=Instance.new(class)
+  if o:IsA("GuiObject") then o.BackgroundColor3=Color3.fromRGB(242,242,242) o.BorderColor3=Color3.fromRGB(190,190,190) end
+  if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then o.TextColor3=Color3.fromRGB(30,30,30) o.TextSize=15 o.Font=Enum.Font.SourceSans end
+  for k,v in props or {} do o[k]=v end
+  o.Parent=parent
+  return o
+end
+local function strip(y)
+  local s=make("ScrollingFrame",gui,{Position=UDim2.fromOffset(0,y),Size=UDim2.new(1,0,0,48),CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.X,ScrollingDirection=Enum.ScrollingDirection.X,ScrollBarThickness=3})
+  make("UIListLayout",s,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,2)})
+  return s
+end
+local function button(parent,text,fn,w)
+  local b=make("TextButton",parent,{Text=text,Size=UDim2.fromOffset(w or 76,44)})
+  b.Activated:Connect(function() fn(b) end)
+  return b
+end
+local bar,bar2=strip(58),strip(108)
+local panel=make("ScrollingFrame",gui,{AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,0,0,158),Size=UDim2.new(0,230,1,-170),CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,Visible=false})
+make("UIListLayout",panel,{SortOrder=Enum.SortOrder.LayoutOrder})
+
+local move=make("Handles",pg,{Style=Enum.HandlesStyle.Movement,Color3=Color3.fromRGB(255,170,0)})
+local size=make("Handles",pg,{Style=Enum.HandlesStyle.Resize,Color3=Color3.fromRGB(0,170,255)})
+local rot=make("ArcHandles",pg)
+local box=make("SelectionBox",pg,{LineThickness=0.08})
+local function gizmo()
+  local part=sel and (sel:IsA("BasePart") and sel or sel:IsA("Model") and (sel.PrimaryPart or sel:FindFirstChildWhichIsA("BasePart",true)))
+  if playing then part=nil end
+  box.Adornee=not playing and sel or nil
+  move.Adornee=tool=="Move" and part or nil
+  size.Adornee=tool=="Scale" and sel==part and part or nil
+  rot.Adornee=tool=="Rotate" and part or nil
+end
+local refresh
+local function select(o) sel=o gizmo() refresh() end
+local num=0
+local function row(text)
+  num+=1
+  return make("TextButton",panel,{Text=text,LayoutOrder=num,Size=UDim2.new(1,0,0,36),TextXAlignment=Enum.TextXAlignment.Left})
+end
+function refresh()
+  for _,c in panel:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
+  row("Explorer: Workspace &gt; Build")
+  local function tree(o,depth)
+    for _,c in o:GetChildren() do
+      if c:IsA("PVInstance") or c:IsA("Folder") then
+        local i=icons:FindFirstChild(c.ClassName)
+        local r=row(string.rep("   ",depth)..(i and i.Value or "◻").." "..c.Name)
+        if c==sel then r.BackgroundColor3=Color3.fromRGB(150,190,255) end
+        r.Activated:Connect(function() select(c) end)
+        tree(c,depth+1)
+      end
+    end
+  end
+  tree(workspace.Build,0)
+  if not sel then return end
+  row("Properties: "..sel.ClassName)
+  local function field(name,value,parse)
+    num+=1
+    local f=make("Frame",panel,{LayoutOrder=num,Size=UDim2.new(1,0,0,40)})
+    make("TextLabel",f,{Text=name,Size=UDim2.fromScale(0.4,1)})
+    local t=make("TextBox",f,{Text=value,ClearTextOnFocus=false,Position=UDim2.fromScale(0.4,0),Size=UDim2.fromScale(0.6,1)})
+    t.FocusLost:Connect(function()
+      local v=parse(t.Text)
+      if v~=nil then act:InvokeServer("set",sel,name,v) end
+      gizmo() refresh()
+    end)
+  end
+  local function vec(s)
+    local x,y,z=s:match("^%s*([^,]+),([^,]+),([^,]+)$")
+    x,y,z=tonumber(x),tonumber(y),tonumber(z)
+    if x and y and z then return Vector3.new(x,y,z) end
+  end
+  local function bool(s) s=s:lower() if s=="true" then return true elseif s=="false" then return false end end
+  field("Name",sel.Name,function(s) return s end)
+  if sel:IsA("BasePart") then
+    field("Position",tostring(sel.Position),vec)
+    field("Size",tostring(sel.Size),vec)
+    field("Transparency",tostring(sel.Transparency),tonumber)
+    field("Anchored",tostring(sel:GetAttribute("A")),bool)
+    field("CanCollide",tostring(sel.CanCollide),bool)
+  end
+end
+
+local start,startSize,result,resultSize
+local function begin()
+  if not sel then return end
+  drag=true start=sel:GetPivot() result=start
+  startSize=sel:IsA("BasePart") and sel.Size or nil resultSize=startSize
+end
+for _,h in {move,size,rot} do h.MouseButton1Down:Connect(begin) end
+move.MouseDrag:Connect(function(face,d)
+  if not drag then return end
+  result=start+start:VectorToWorldSpace(Vector3.FromNormalId(face))*math.round(d)
+  sel:PivotTo(result)
+end)
+size.MouseDrag:Connect(function(face,d)
+  if not drag then return end
+  local n=Vector3.FromNormalId(face)
+  local s=(startSize+n:Abs()*math.round(d)):Max(Vector3.one*0.2)
+  resultSize=s
+  result=start*CFrame.new(n*(s-startSize):Dot(n:Abs())/2)
+  sel.Size=s sel.CFrame=result
+end)
+rot.MouseDrag:Connect(function(axis,angle)
+  if not drag then return end
+  local a=math.rad(math.round(math.deg(angle)/15)*15)
+  result=start*CFrame.fromAxisAngle(Vector3.FromAxis(axis),a)
+  sel:PivotTo(result)
+end)
+
+local tools={}
+for _,n in {"Select","Move","Scale","Rotate"} do
+  tools[n]=button(bar,n,function() tool=n for k,b in tools do b.BackgroundColor3=k==n and Color3.fromRGB(150,190,255) or Color3.fromRGB(242,242,242) end gizmo() end)
+end
+local shapes,s={"Block","Ball","Cylinder","Wedge","SpawnLocation"},1
+local function at() return Vector3.new(math.round(focus.X),math.round(focus.Y)+4,math.round(focus.Z)) end
+button(bar,"+ Part",function() local o=act:InvokeServer("insert",shapes[s],at()) if o then select(o) end end)
+button(bar,"Shape: Block",function(b) s=s%#shapes+1 b.Text="Shape: "..shapes[s] end,130)
+local mats,m={"Plastic","Wood","Brick","Grass","Metal","Neon","Glass","Slate","Sand","Ice"},1
+button(bar,"Material",function(b)
+  if not (sel and sel:IsA("BasePart")) then return end
+  m=m%#mats+1 b.Text=mats[m] act:InvokeServer("set",sel,"Material",Enum.Material[mats[m]])
+end)
+local colors,k={"Bright red","Bright blue","Bright green","Bright yellow","Bright orange","Bright violet","White","Really black","Medium stone grey"},0
+button(bar,"Color",function()
+  if not (sel and sel:IsA("BasePart")) then return end
+  k=k%#colors+1 act:InvokeServer("set",sel,"Color",BrickColor.new(colors[k]).Color)
+end)
+button(bar2,"Play",function()
+  if playing or not act:InvokeServer("play") then return end
+  playing=true select(nil) panel.Visible=false cam.CameraType=Enum.CameraType.Custom
+  local ch=plr.Character or plr.CharacterAdded:Wait()
+  cam.CameraSubject=ch:WaitForChild("Humanoid")
+end)
+button(bar2,"Stop",function()
+  if not playing or not act:InvokeServer("stop") then return end
+  playing=false cam.CameraType=Enum.CameraType.Scriptable select(nil)
+end)
+button(bar2,"Explorer",function() panel.Visible=not panel.Visible refresh() end)
+button(bar2,"Duplicate",function() if sel then local o=act:InvokeServer("dup",sel) if o then select(o) end end end)
+button(bar2,"Delete",function() if sel then act:InvokeServer("delete",sel) select(nil) end end)
+local idBox=make("TextBox",bar2,{PlaceholderText="Toolbox: asset ID",Text="",ClearTextOnFocus=false,Size=UDim2.fromOffset(150,44)})
+button(bar2,"Insert ID",function(b)
+  local id=tonumber(idBox.Text)
+  if not id then return end
+  local o,err=act:InvokeServer("load",id,at())
+  if o then select(o) else warn(err) b.Text="Failed (see Output)" task.wait(2) b.Text="Insert ID" end
+end,130)
+
+local downPos,moved
+UIS.InputBegan:Connect(function(i,gp)
+  if gp then return end
+  if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then downPos=i.Position moved=false end
+end)
+UIS.InputChanged:Connect(function(i)
+  if downPos and (i.Position-downPos).Magnitude&gt;8 then moved=true end
+  if playing then return end
+  if i.UserInputType==Enum.UserInputType.MouseWheel then dist=math.clamp(dist-i.Position.Z*4,5,500)
+  elseif i.UserInputType==Enum.UserInputType.MouseMovement and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+    yaw-=i.Delta.X*0.01 pitch=math.clamp(pitch+i.Delta.Y*0.01,-1.4,1.4)
+  end
+end)
+UIS.InputEnded:Connect(function(i)
+  if i.UserInputType~=Enum.UserInputType.Touch and i.UserInputType~=Enum.UserInputType.MouseButton1 then return end
+  if drag then
+    drag=nil
+    if resultSize~=startSize then act:InvokeServer("set",sel,"Size",resultSize) end
+    act:InvokeServer("set",sel,"Pivot",result) refresh()
+  elseif downPos and not moved and not playing then
+    local ray=cam:ScreenPointToRay(i.Position.X,i.Position.Y)
+    local p=RaycastParams.new() p.FilterType=Enum.RaycastFilterType.Include p.FilterDescendantsInstances={workspace.Build}
+    local hit=workspace:Raycast(ray.Origin,ray.Direction*2000,p)
+    local o=hit and hit.Instance
+    if o and o.Locked then o=nil end
+    while o and o.Parent~=workspace.Build and o.Parent:IsA("Model") do o=o.Parent end
+    select(o)
+  end
+  downPos=nil
+end)
+local last=Vector2.zero
+UIS.TouchPan:Connect(function(touches,total,_,state,gp)
+  if state==Enum.UserInputState.Begin then last=Vector2.zero end
+  local d=total-last last=total
+  if gp or drag or playing then return end
+  if #touches&gt;1 then focus+=(-cam.CFrame.RightVector*d.X+cam.CFrame.UpVector*d.Y)*dist*0.002
+  else yaw-=d.X*0.008 pitch=math.clamp(pitch+d.Y*0.008,-1.4,1.4) end
+end)
+local scale=1
+UIS.TouchPinch:Connect(function(_,sc,_,state,gp)
+  if state==Enum.UserInputState.Begin then scale=sc end
+  if not gp and not playing and sc&gt;0 then dist=math.clamp(dist*scale/sc,5,500) end
+  scale=sc
+end)
+game:GetService("RunService").RenderStepped:Connect(function()
+  if playing then return end
+  cam.CameraType=Enum.CameraType.Scriptable
+  local dir=Vector3.new(math.sin(yaw)*math.cos(pitch),math.sin(pitch),math.cos(yaw)*math.cos(pitch))
+  cam.CFrame=CFrame.lookAt(focus+dir*dist,focus)
+end)
+tools.Move.BackgroundColor3=Color3.fromRGB(150,190,255)
+</ProtectedString></Properties></Item></Item></Item></roblox>
